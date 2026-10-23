@@ -65,6 +65,7 @@ class CustomFNN(nn.Module):
             "len(sparsity) must be equal to total_layers - 1"
         )
 
+        self.layer_dimensions = layer_dimensions
         self.num_blocks = total_layers - 1
         self.layers = nn.ModuleList()
         self.activations = nn.ModuleList([ActivationMap.get(a) for a in activations])

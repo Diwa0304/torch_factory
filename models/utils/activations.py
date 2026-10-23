@@ -8,6 +8,7 @@ class ActivationMap:
     tanh = nn.Tanh()
     leakyrelu = nn.LeakyReLU()
     sigmoid = nn.Sigmoid()
+    identity = nn.Identity()
 
     @classmethod
     def get(cls, name: str | nn.Module) -> nn.Module:
