@@ -7,6 +7,29 @@ from .utils import InitializationMap, generate_sparse_mask
 
 
 class CustomRNN(CustomFNN):
+    """
+    A customizable feedforward neural network for tabular data.
+
+        Parameters:
+        ----------
+        inherits all parameters from CustomFNN and adds the following:
+        ----------
+
+        recurrency_layers : List[int] | Set[int]
+            List or set of layer indices where recurrent connections should be applied.indexing starts
+            from  0 for 1st layer and goes up to total_layers - 2 for the last hidden layer. Recurrence
+            cannot be applied to the output layer.
+
+        recurrent_weight_initialization : str | None, optional
+            Name of the weight initialization method to be used for the recurrent connections.
+            If None, default PyTorch initialization will be used. You can specify initialization methods
+            by their names (e.g., "orthogonal", "xavier_uniform", "xavier_normal")
+
+        return_all_states : bool, optional
+            If True, the model will return the hidden states for all time steps. If False,
+            only the final hidden state will be returned. Default is False.
+    """
+
     def __init__(
         self,
         recurrency_layers: list[int] | set[int],
@@ -153,12 +176,9 @@ def train_custom_rnn(
 
         optimizer.zero_grad()
 
-        # outputs: [batch_size, output_dim] OR [batch_size, seq_len, output_dim]
         outputs = model(x_batch)
 
-        # Align target dimensions if return_all_states=True
         if outputs.dim() == 3 and y_batch.dim() == 2:
-            # Broadcast or view target across sequence dimension if needed
             y_batch_expanded = y_batch.unsqueeze(1).expand_as(outputs)
             loss = criterion(outputs, y_batch_expanded)
         else:
@@ -166,12 +186,10 @@ def train_custom_rnn(
 
         loss.backward()
 
-        # Gradient clipping to prevent exploding gradients in recurrent loops
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
 
         optimizer.step()
 
-        # Enforce zero-masks for sparse feedforward and recurrent weights
         if hasattr(model, "enforce_sparsity"):
             model.enforce_sparsity()
 
@@ -243,13 +261,12 @@ def fit_custom_rnn(
 
 
 if __name__ == "__main__":
-    # Generate 3D sequence inputs: [num_samples, seq_len, input_dim]
     num_samples = 200
     seq_len = 5
     input_dim = 10
 
     X = torch.randn(num_samples, seq_len, input_dim)
-    y = torch.randint(0, 2, (num_samples, 1)).float()  # Final step binary target
+    y = torch.randint(0, 2, (num_samples, 1)).float()
 
     dataset = TensorDataset(X, y)
     train_loader = DataLoader(dataset, batch_size=32, shuffle=True)
