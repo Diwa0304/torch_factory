@@ -293,3 +293,52 @@ if __name__ == "__main__":
     )
 
     print("Training finished successfully! Loss history:", history[0])
+
+
+###########################################################################################################################################################################
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------------
+# RNN Using Pytorch
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------------
+###########################################################################################################################################################################
+
+rnn = nn.RNN(
+    input_size=10,
+    hidden_size=16,
+    num_layers=4,
+    nonlinearity="tanh",
+    bias=True,  # is batch the first dimension of the data? (batch, seq_len, feature)
+    dropout=0.0,  # can be set to enable dropout
+    bidirectional=False,  # if you need a bidirectional RNN, set this to True - if set true, the total layers will be doubled, and the output will be concatenated from both directions
+    # device = "cuda" if torch.cuda.is_available() else "cpu", # set to any device you need
+    # dtype = torch.float32 # necessary to set desired precision
+)
+
+## below is referenced from pytorch official website
+
+params = dict(rnn.named_parameters())
+
+
+def forward(x, hx=None, batch_first=False):
+    if batch_first:
+        x = x.transpose(0, 1)
+    seq_len, batch_size, _ = x.size()
+    if hx is None:
+        hx = torch.zeros(rnn.num_layers, batch_size, rnn.hidden_size)
+    h_t_minus_1 = hx.clone()
+    h_t = hx.clone()
+    output = []
+    for t in range(seq_len):
+        for layer in range(rnn.num_layers):
+            input_t = x[t] if layer == 0 else h_t[layer - 1]
+            h_t[layer] = torch.tanh(
+                input_t @ params[f"weight_ih_l{layer}"].T
+                + h_t_minus_1[layer] @ params[f"weight_hh_l{layer}"].T
+                + params[f"bias_hh_l{layer}"]
+                + params[f"bias_ih_l{layer}"]
+            )
+        output.append(h_t[-1].clone())
+        h_t_minus_1 = h_t.clone()
+    output = torch.stack(output)
+    if batch_first:
+        output = output.transpose(0, 1)
+    return output, h_t
