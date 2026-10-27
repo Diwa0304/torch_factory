@@ -51,3 +51,24 @@ The new components needed for RNN are given below.
 * Xavier or orthogonal initialization is recommended for the recurrent connection weights.
 * Tanh, ReLU and Leaky ReLU activations are recommended.
 
+## Bi-directional RNN
+
+Same architecture and training components as a RNN. Bidirectional RNN processes sequential data using
+both past and future context. 
+
+The structure consists of 2 RNNs where one RNN handles data in past to future order, and the other RNN handles
+data in future to past order
+
+The output from both the RNNs are then taken  and concatenated at each time step and returned
+
+## Long-short term memory (LSTM)
+
+LSTM is an improved version of a RNN designed to capture long-term dependencies in sequential data. 
+RNN struggles to learn long term memories due to the problems of vanishing or exploding gradients. LSTM 
+handles that problem by introducing new components called gates.
+
+### Main Gates in LSTM
+1. Input Gate: Decides which new information should be added to the memory cell
+2. Forget Gate: Determines which information should be removed from the memory cell
+3. Output Gate: Controls which information from the memory cell is passed to the next hidden state and output
+
