@@ -1,8 +1,7 @@
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
-
-from .utils import ActivationMap, InitializationMap, generate_sparse_mask
+from utils import ActivationMap, InitializationMap, generate_sparse_mask
 
 
 class CustomFNN(nn.Module):
