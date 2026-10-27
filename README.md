@@ -59,7 +59,8 @@ both past and future context.
 The structure consists of 2 RNNs where one RNN handles data in past to future order, and the other RNN handles
 data in future to past order
 
-The output from both the RNNs are then taken  and concatenated at each time step and returned
+The output from both the RNNs are then taken  and concatenated at each time step and returned. The function allows user to choose
+either to concatenate and return the output or return the added matrices.
 
 ## Long-short term memory (LSTM)
 
@@ -71,4 +72,11 @@ handles that problem by introducing new components called gates.
 1. Input Gate: Decides which new information should be added to the memory cell
 2. Forget Gate: Determines which information should be removed from the memory cell
 3. Output Gate: Controls which information from the memory cell is passed to the next hidden state and output
+
+## bi-directional LSTM
+
+Implementation same as the bi-directional RNN. Here the data is sent into a forward LSTM and the reversed data through 
+the backward LSTM. 
+
+The output can be returned either concatenated for user analysis or added and returned.
 
