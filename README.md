@@ -64,11 +64,13 @@ either to concatenate and return the output or return the added matrices.
 
 ## Long-short term memory (LSTM)
 
+**Accepts dictionary of arguments for construction of the FNN.**
+
 LSTM is an improved version of a RNN designed to capture long-term dependencies in sequential data. 
 RNN struggles to learn long term memories due to the problems of vanishing or exploding gradients. LSTM 
 handles that problem by introducing new components called gates.
 
-### Main Gates in LSTM
+### Gates in LSTM
 1. Input Gate: Decides which new information should be added to the memory cell
 2. Forget Gate: Determines which information should be removed from the memory cell
 3. Output Gate: Controls which information from the memory cell is passed to the next hidden state and output
@@ -80,3 +82,10 @@ the backward LSTM.
 
 The output can be returned either concatenated for user analysis or added and returned.
 
+## Stacked LSTM
+
+LSTMs stacked up, the inputs are passed layer by layer, each layer's output acts as the input for the next layers.
+
+**A new optional argument *bidirectional : bool* for deciding the direction of the input**
+
+If bidirectional = True alternating layers act in opposite direction (from time step t to 1)
