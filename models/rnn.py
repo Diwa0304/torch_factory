@@ -1,9 +1,8 @@
 import torch
+from fnn import CustomFNN
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
-
-from .fnn import CustomFNN
-from .utils import InitializationMap, generate_sparse_mask
+from utils import InitializationMap, generate_sparse_mask
 
 
 class CustomRNN(CustomFNN):
