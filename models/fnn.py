@@ -82,8 +82,10 @@ class CustomFNN(nn.Module):
 
             if init_fn:
                 init_fn(layer.weight)
-                if layer.bias is not None:
-                    nn.init.zeros_(layer.bias)
+
+            if layer.bias is not None:
+                nn.init.zeros_(layer.bias)
+
             self.layers.append(layer)
 
             if sparsity is not None and sparsity[i] > 0:
