@@ -99,3 +99,8 @@ GRU is a type of RNN, and a simplified version of the LSTM.
 - reset gate - determine how much of the past hidden states to be forgotten.
 
 The class uses same arguments as the LSTM for both constructor and the forward methods. 
+
+The GRU can also be implemented in bidirectional and stacked layers like LSTM. It takes same arguments 
+as the bidirectioanl LSTM and stacked LSTM.
+
+The code for Bidirectional GRU and Stacked GRU is also implemented.

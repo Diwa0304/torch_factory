@@ -15,7 +15,7 @@ class StackedLSTM(nn.Module):
                 "For bidirectional StackedLSTM, layer count must be even (pairs of forward/backward layers)."
             )
 
-    def forward(self, x: torch.Tensor, states=None, bidirectional: bool = False):
+    def forward(self, x: torch.Tensor, states=None):
 
         next_states = []
 
@@ -27,10 +27,10 @@ class StackedLSTM(nn.Module):
 
             else:
                 if i % 2 == 0:
-                    x, final_state = layer(x, state=layer_state)
+                    x, final_state = layer(x, states=layer_state)
                 else:
                     x_rev = torch.flip(x, dims=[1])
-                    x_rev_out, final_state = layer(x_rev, state=layer_state)
+                    x_rev_out, final_state = layer(x_rev, states=layer_state)
                     x = torch.flip(x_rev_out, dims=[1])
 
             next_states.append(final_state)
