@@ -51,7 +51,7 @@ The new components needed for RNN are given below.
 * Xavier or orthogonal initialization is recommended for the recurrent connection weights.
 * Tanh, ReLU and Leaky ReLU activations are recommended.
 
-## Bi-directional RNN
+### Bi-directional RNN
 
 Same architecture and training components as a RNN. Bidirectional RNN processes sequential data using
 both past and future context. 
@@ -75,17 +75,27 @@ handles that problem by introducing new components called gates.
 2. Forget Gate: Determines which information should be removed from the memory cell
 3. Output Gate: Controls which information from the memory cell is passed to the next hidden state and output
 
-## bi-directional LSTM
+### bi-directional LSTM
 
 Implementation same as the bi-directional RNN. Here the data is sent into a forward LSTM and the reversed data through 
 the backward LSTM. 
 
 The output can be returned either concatenated for user analysis or added and returned.
 
-## Stacked LSTM
+### Stacked LSTM
 
 LSTMs stacked up, the inputs are passed layer by layer, each layer's output acts as the input for the next layers.
 
 **A new optional argument *bidirectional : bool* for deciding the direction of the input**
 
 If bidirectional = True alternating layers act in opposite direction (from time step t to 1)
+
+## Gated Recurrent Units (GRU)
+
+GRU is a type of RNN, and a simplified version of the LSTM.
+- It reduces the complexity of the LSTM, and has 25% lesser parameters than LSTM making it efficient.
+- It consists of two gates - reset gate and update gate.
+- update gate - decides how much information from the previous hidden state to be retained for the next time step.
+- reset gate - determine how much of the past hidden states to be forgotten.
+
+The class uses same arguments as the LSTM for both constructor and the forward methods. 

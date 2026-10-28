@@ -38,7 +38,7 @@ class CustomLSTM(nn.Module):
 
         x_kwargs = copy.deepcopy(fnn_kwargs)
         h_kwargs = copy.deepcopy(fnn_kwargs)
-        h_kwargs["layer_dimensions"][0] = hidden_state_dim
+        h_kwargs["layer_dimensions"][0] = self.hidden_state_dim
 
         self.gates = ["forget", "input_1", "input_2", "output"]
 
