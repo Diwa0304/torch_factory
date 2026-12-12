@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 class CustomGRU(nn.Module):
     def __init__(self, input_dim: int, fnn_kwargs: dict, hidden_state_dim: int | None = None):
         super().__init__()
+        self.input_dim = input_dim
+        self.output_dim = fnn_kwargs["layer_dimensions"][-1]
 
         compulsory = ["total_layers", "layer_dimensions", "activations"]
         if not all(k in fnn_kwargs for k in compulsory):
@@ -28,7 +30,7 @@ class CustomGRU(nn.Module):
             )
 
         self.hidden_state_dim = (
-            hidden_state_dim if hidden_state_dim else fnn_kwargs["layer_dimensions"][-1]
+            hidden_state_dim if hidden_state_dim is not None else fnn_kwargs["layer_dimensions"][-1]
         )
 
         assert (
@@ -86,6 +88,14 @@ class CustomGRU(nn.Module):
         output_seq = torch.cat(layer_outputs, dim=1)
 
         return output_seq, h_next
+
+    @property
+    def input_dimension(self) -> int:
+        return self.input_dim
+
+    @property
+    def output_dimension(self) -> int:
+        return self.output_dim
 
 
 ####################################################################################################################################################################

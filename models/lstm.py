@@ -2,7 +2,6 @@ import copy
 import logging
 
 import torch
-import torch.nn.functional as F
 from fnn import CustomFNN
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
@@ -18,7 +17,10 @@ class CustomLSTM(nn.Module):
         if not all(k in fnn_kwargs for k in compulsory):
             raise ValueError(f"fnn_kwargs must contain the following keys: {compulsory}")
 
-        assert input_dim == fnn_kwargs["layer_dimensions"][0], (
+        self.input_dim = input_dim
+        self.output_dim = fnn_kwargs["layer_dimensions"][-1]
+
+        assert self.input_dim == fnn_kwargs["layer_dimensions"][0], (
             "input_dim must be equal to the first element of layer_dimensions"
         )
 
@@ -28,7 +30,7 @@ class CustomLSTM(nn.Module):
             )
 
         self.hidden_state_dim = (
-            hidden_state_dim if hidden_state_dim else fnn_kwargs["layer_dimensions"][-1]
+            hidden_state_dim if hidden_state_dim is not None else fnn_kwargs["layer_dimensions"][-1]
         )
 
         assert (
@@ -56,11 +58,26 @@ class CustomLSTM(nn.Module):
 
         batch_size, seq_len, _ = x_seq.size()
 
-        if states is None:
-            h_prev = torch.zeros(batch_size, self.hidden_state_dim, device=x_seq.device)
-            c_prev = torch.zeros(batch_size, self.hidden_state_dim, device=x_seq.device)
-        else:
+        if states is not None:
+            if not isinstance(states, (tuple, list)) or len(states) != 2:
+                raise ValueError("LSTM states must be tuple (h_prev, c_prev)")
+
             h_prev, c_prev = states
+
+            expected_shape = (batch_size, self.hidden_state_dim)
+
+            if h_prev.shape != expected_shape or c_prev.shape != expected_shape:
+                raise ValueError(
+                    f"""Both h_prev and c_prev must have a shape {expected_shape},
+                    received : h_prev - {h_prev.shape}, c_prev - {c_prev.shape}."""
+                )
+
+            h_prev = h_prev.to(device=x_seq.device, dtype=x_seq.dtype)
+            c_prev = c_prev.to(device=x_seq.device, dtype=x_seq.dtype)
+
+        else:
+            h_prev = x_seq.new_zeros(batch_size, self.hidden_state_dim)
+            c_prev = x_seq.new_zeros(batch_size, self.hidden_state_dim)
 
         layer_outputs = []
 
@@ -75,13 +92,13 @@ class CustomLSTM(nn.Module):
 
                 gate_outputs[gate] = raw_xt + raw_ht
 
-            f_t = F.sigmoid(gate_outputs["forget"])
-            i_t = F.sigmoid(gate_outputs["input_1"])
-            c_t = F.tanh(gate_outputs["input_2"])
-            o_t = F.sigmoid(gate_outputs["output"])
+            f_t = torch.sigmoid(gate_outputs["forget"])
+            i_t = torch.sigmoid(gate_outputs["input_1"])
+            c_t = torch.tanh(gate_outputs["input_2"])
+            o_t = torch.sigmoid(gate_outputs["output"])
 
             c_next = f_t * c_prev + i_t * c_t
-            h_next = o_t * F.tanh(c_next)
+            h_next = o_t * torch.tanh(c_next)
 
             layer_outputs.append(h_next.unsqueeze(1))
 
@@ -90,6 +107,14 @@ class CustomLSTM(nn.Module):
         output_seq = torch.cat(layer_outputs, dim=1)
 
         return output_seq, (h_next, c_next)
+
+    @property
+    def input_dimension(self) -> int:
+        return self.input_dim
+
+    @property
+    def output_dimension(self) -> int:
+        return self.output_dim
 
 
 ####################################################################################################################################################################
