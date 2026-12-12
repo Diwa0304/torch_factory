@@ -18,23 +18,41 @@ class BiDirectionalRNN(nn.Module):
         self.forward_rnn.return_all_states = True
         self.backward_rnn.return_all_states = True
 
+        if merge_mode not in {"concat", "sum"}:
+            raise ValueError("merge_mode must be 'concat' or 'sum'")
+
+        if merge_mode == "sum" and forward_rnn.output_dim != backward_rnn.output_dim:
+            raise ValueError(
+                "Forward and backward RNN output dimensions must match when merge_mode='sum'."
+            )
+
     def forward(self, x: torch.Tensor):
-        out_fwd = self.forward_rnn(x)
+        out_fwd, h_fwd = self.forward_rnn(x)
 
         x_reverse = torch.flip(x, dims=[1])
 
-        out_bwd_reverse = self.backward_rnn(x_reverse)
+        out_bwd, h_bwd = self.backward_rnn(x_reverse)
 
-        out_bwd = torch.flip(out_bwd_reverse, dims=[1])
+        out_bwd = torch.flip(out_bwd, dims=[1])
 
         if self.merge_mode == "concat":
-            return torch.cat([out_fwd, out_bwd], dim=-1)
+            merged_out=  torch.cat([out_fwd, out_bwd], dim=-1)
         elif self.merge_mode == "sum":
-            return out_fwd + out_bwd
+            merged_out = out_fwd + out_bwd
         else:
             raise ValueError(
                 f"Invalid merge_mode: {self.merge_mode}. Supported modes are 'concat' and 'sum'."
             )
+        return merged_out, (h_fwd, h_bwd)
+
+    @property
+    def input_dimension(self) -> int:
+        return self.forward_rnn.input_dim
+
+    @property
+    def output_dimension(self) -> int:
+        base = self.forward_rnn.output_dim
+        return 2 * base if self.merge_mode == "concat" else base
 
 
 ####################################################################################################################################################################

@@ -24,9 +24,6 @@ class CustomRNN(CustomFNN):
             If None, default PyTorch initialization will be used. You can specify initialization methods
             by their names (e.g., "orthogonal", "xavier_uniform", "xavier_normal")
 
-        return_all_states : bool, optional
-            If True, the model will return the hidden states for all time steps. If False,
-            only the final hidden state will be returned. Default is False.
     """
 
     def __init__(
@@ -36,7 +33,6 @@ class CustomRNN(CustomFNN):
         layer_dimensions: list[int],
         activations: list[str | nn.Module],
         recurrent_weight_initialization: str | None = None,
-        return_all_states: bool = False,
         dropout: list[float] | None = None,
         sparsity: list[float] | None = None,
         initialization: str | None = None,
@@ -50,13 +46,26 @@ class CustomRNN(CustomFNN):
             initialization=initialization,
         )
 
+        self.input_dim = layer_dimensions[0]
+        self.output_dim = layer_dimensions[-1]
+
+        if not recurrency_layers:
+            raise ValueError("At least one recurrent layer must be specified.")
+
+        if not all(isinstance(i, int) and 0 <= i < self.num_blocks - 1 for i in recurrency_layers):
+            raise ValueError("Invalid recurrent layer indices.")
+
         assert max(recurrency_layers) < self.num_blocks - 1, (
             "recurrency layers must be less than the num_blocks - 1"
         )
         assert min(recurrency_layers) >= 0, "recurrency layers must be greater than or equal to 0."
 
         self.recurrency_layers = set(recurrency_layers)
-        self.return_all_states = return_all_states
+
+        assert all(0 <= i < self.num_blocks - 1 for i in self.recurrency_layers), (
+            "Recurrency can only be applied to hidden layers."
+        )
+
         self.recurrent_init_fn = (
             InitializationMap.get(recurrent_weight_initialization)
             if recurrent_weight_initialization
@@ -65,47 +74,41 @@ class CustomRNN(CustomFNN):
 
         self.recurrency_projections = nn.ModuleList([None] * self.num_blocks)
 
-        for i in range(self.num_blocks):
-            if i in self.recurrency_layers:
-                recurrent_layer = nn.Linear(
-                    self.layer_dimensions[-1], self.layer_dimensions[i], bias=True
+        for i in self.recurrency_layers:
+            recurrent_layer = nn.Linear(
+                self.layer_dimensions[i + 1], self.layer_dimensions[i], bias=True
+            )
+            if self.recurrent_init_fn:
+                self.recurrent_init_fn(recurrent_layer.weight)
+                if recurrent_layer.bias is not None:
+                    nn.init.zeros_(recurrent_layer.bias)
+
+            self.recurrency_projections[i] = recurrent_layer
+
+            if sparsity is not None and sparsity[i] > 0:
+                recurrence_mask = generate_sparse_mask(
+                    layer_dimensions[i + 1], layer_dimensions[i], sparsity[i]
                 )
-                print(self.layer_dimensions)
-                print(self.layer_dimensions[-1], self.layer_dimensions[i])
-                if self.recurrent_init_fn:
-                    self.recurrent_init_fn(recurrent_layer.weight)
-                    if recurrent_layer.bias is not None:
-                        nn.init.zeros_(recurrent_layer.bias)
-                self.recurrency_projections[i] = recurrent_layer
+                self.register_buffer(f"recurrence_mask_{i}", recurrence_mask)
+            else:
+                setattr(self, f"recurrence_mask_{i}", None)
 
-                if sparsity is not None and sparsity[i] > 0:
-                    recurrence_mask = generate_sparse_mask(
-                        layer_dimensions[-1], layer_dimensions[i], sparsity[i]
-                    )
-                    self.register_buffer(f"recurrence_mask_{i}", recurrence_mask)
-                else:
-                    setattr(self, f"recurrence_mask_{i}", None)
-
-    def _compute_recurrent_projection(self, i: int, h_prev: torch.Tensor):
+    def _compute_recurrent_projection(self, i: int, h_prev: dict[int, torch.Tensor]):
         recurrency_proj = self.recurrency_projections[i]
         recurrence_mask = getattr(self, f"recurrence_mask_{i}", None)
-        print(
-            "recurrence mask, recurrence proj :",
-            recurrence_mask.shape,
-            recurrency_proj.weight.shape,
-        )
+
+        h_prev_i = h_prev[i]
 
         if recurrence_mask is not None:
             w_h_proj = recurrency_proj.weight * recurrence_mask
 
-            return nn.functional.linear(h_prev, w_h_proj, recurrency_proj.bias)
+            return nn.functional.linear(h_prev_i, w_h_proj, recurrency_proj.bias)
 
-        return recurrency_proj(h_prev)
+        return recurrency_proj(h_prev_i)
 
     def _compute_block_feedforward(self, i, x_t: torch.Tensor, h_proj: torch.Tensor | None):
 
         if h_proj is not None:
-            print("tensor shapes xt, hproj : ", x_t.shape, h_proj.shape)
             x_t = x_t + h_proj
 
         mask = getattr(self, f"mask_{i}", None)
@@ -116,10 +119,13 @@ class CustomRNN(CustomFNN):
 
         return self.layers[i](x_t)
 
-    def _forward_single_step(self, x_t: torch.Tensor, h_prev: torch.Tensor):
+    def _forward_single_step(self, x_t: torch.Tensor, h_prev: dict[int, torch.Tensor]):
+
+        new_states = {}
 
         for i in range(self.num_blocks):
             h_proj = None
+
             if i in self.recurrency_layers:
                 h_proj = self._compute_recurrent_projection(i, h_prev)
 
@@ -128,29 +134,59 @@ class CustomRNN(CustomFNN):
             x_t = self.activations[i](x_t)
             x_t = self.dropouts[i](x_t)
 
-        return x_t
+            if i in self.recurrency_layers:
+                new_states[i] = x_t
 
-    def forward(self, x: torch.Tensor):
+        return x_t, new_states
+
+    def forward(self, x: torch.Tensor, states: dict[int, torch.Tensor] | None = None):
 
         batch_size, seq_len, _ = x.shape
 
-        h_prev = torch.zeros(batch_size, self.layer_dimensions[-1], device=x.device, dtype=x.dtype)
+        if states is None:
+            h_prev = {
+                i: x.new_zeros(batch_size, self.layer_dimensions[i + 1])
+                for i in self.recurrency_layers
+            }
+        else:
+            expected_keys = self.recurrency_layers
 
-        outputs = [] if self.return_all_states else None
+            assert set(states.keys()) == expected_keys, (
+                f"Expected state keys {expected_keys}, received {set(states.keys())}"
+            )
+
+            h_prev = {}
+
+            for i in self.recurrency_layers:
+                state = states[i]
+
+                expected_shape = (batch_size, self.layer_dimensions[i + 1])
+
+                assert state.shape == expected_shape, (
+                    f"State for layer {i} must have shape {expected_shape}, got {state.shape}"
+                )
+
+                h_prev[i] = state.to(device=x.device, dtype=x.dtype)
+
+        outputs = []
 
         for t in range(seq_len):
             x_t = x[:, t, :]
 
-            current_output = self._forward_single_step(x_t, h_prev)
-            h_prev = current_output
+            current_output, new_states = self._forward_single_step(x_t, h_prev)
+            h_prev = new_states
 
-            if outputs is not None:
-                outputs.append(current_output)
+            outputs.append(current_output)
 
-        if self.return_all_states == True:
-            return torch.stack(outputs, dim=1)
+        return torch.stack(outputs, dim=1), h_prev
 
-        return h_prev
+    @property
+    def input_dimension(self) -> int:
+        return self.input_dim
+
+    @property
+    def output_dimension(self) -> int:
+        return self.output_dim
 
 
 ####################################################################################################################################################################
@@ -276,7 +312,6 @@ if __name__ == "__main__":
         layer_dimensions=[10, 16, 1],
         activations=["relu", "identity"],
         recurrent_weight_initialization="orthogonal",
-        return_all_states=False,
         dropout=[0.1, 0.0],
         sparsity=[0.5, 0.0],
         initialization="kaiming_uniform",

@@ -7,8 +7,15 @@ class StackedLSTM(nn.Module):
     def __init__(self, lstm_layers: list[CustomLSTM], bidirectional: bool = False):
         super().__init__()
 
+        if len(lstm_layers) == 0:
+            raise ValueError("lstm_layers must contain at least one CustomLSTM layer.")
+
         self.layers = nn.ModuleList(lstm_layers)
         self.bidirectional = bidirectional
+
+        for i in range(len(self.layers) - 1):
+            if self.layers[i].output_dim != self.layers[i + 1].input_dim:
+                raise ValueError(f"Dimension mismatch between recurrent layers {i} and {i + 1}")
 
         if self.bidirectional and len(self.layers) % 2 != 0:
             raise ValueError(
@@ -36,3 +43,11 @@ class StackedLSTM(nn.Module):
             next_states.append(final_state)
 
         return x, next_states
+
+    @property
+    def input_dimension(self) -> int:
+        return self.layers[0].input_dim
+
+    @property
+    def output_dimension(self) -> int:
+        return self.layers[-1].output_dim
